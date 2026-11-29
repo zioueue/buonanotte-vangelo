@@ -390,6 +390,49 @@ def storia_ben_formata(testo):
     return pulito.endswith((".", "!", "?", ".”", "!”", "?”", ".)"))
 
 
+def verifica_e_rifinisci_storia(titolo, vangelo, bozza, candidati, headers):
+    prompt_revisione = (
+        "Sei un revisore attento che controlla una storia della buonanotte per bambini di 6-9 anni "
+        "prima che venga inviata su Telegram.\n"
+        "Controlla sempre con cura:\n"
+        "1) Fedeltà al brano del Vangelo: nessun personaggio, nome o vicenda inventata fuori dal testo, "
+        "e coerenza tra chi parla, a chi parla e cosa dice nel brano.\n"
+        "2) Chiarezza e semplicità per bambini di 6-9 anni, senza toni da predica.\n"
+        "3) Assenza di parole o frasi ripetute a poca distanza, sviste grammaticali o frasi troncate.\n"
+        "4) Presenza di una citazione breve in apertura e di una chiusura serena e completa per la notte.\n"
+        "Restituisci SOLO il testo finale della storia (senza commenti, premesse o note del revisore)."
+    )
+    prompt_utente = (
+        f"Riferimento: {titolo}\n\n"
+        f"Brano del Vangelo:\n{vangelo}\n\n"
+        f"Bozza da verificare e correggere:\n{bozza}"
+    )
+
+    for modello in candidati[:4]:
+        try:
+            payload = {
+                "model": modello,
+                "messages": [
+                    {"role": "system", "content": prompt_revisione},
+                    {"role": "user", "content": prompt_utente},
+                ],
+                "temperature": 0.15,
+                "max_tokens": 1000,
+            }
+            resp = requests.post(GROQ_CHAT_URL, headers=headers, json=payload, timeout=45)
+            if resp.ok:
+                revisionata = resp.json()["choices"][0]["message"]["content"].strip()
+                if storia_ben_formata(revisionata):
+                    print(f"[INFO] Verifica pre-invio completata con modello Groq: {modello}")
+                    return revisionata
+        except Exception as e:
+            print(f"[WARN] Verifica pre-invio saltata su {modello}: {e}")
+            continue
+
+    print("[INFO] Verifica pre-invio: mantenuta bozza validata.")
+    return bozza
+
+
 def genera_storia(titolo, vangelo, groq_key):
     candidati = modelli_candidati_groq(groq_key)
     oggi = datetime.now().strftime("%d/%m/%Y")
@@ -404,10 +447,11 @@ def genera_storia(titolo, vangelo, groq_key):
         "(tra virgolette), senza cambiare il Vangelo a cui appartiene il brano.\n"
         "3) Racconta con parole semplici, calde e vicine a un bambino di 6-9 anni ciò che "
         "accade o viene detto nel brano, usando immagini chiare e tranquille, senza "
-        "ripetizioni e senza toni da adulto o predica.\n"
+        "ripetizioni ravvicinate e senza toni da adulto o predica.\n"
         "4) Collega il messaggio del brano a un piccolo gesto quotidiano di bontà o fiducia, "
         "quindi accompagna con calma verso la sera con parole tenere sul riposo, le stelle o il cuscino, "
-        "chiudendo con un augurio dolce e completo di buonanotte e pace."
+        "chiudendo con un augurio dolce e completo di buonanotte e pace.\n"
+        "5) Controlla sempre chi parla e cosa dice nel brano prima di chiudere il racconto."
     )
     prompt_utente = (
         f"Data: {oggi}\n"
@@ -435,10 +479,13 @@ def genera_storia(titolo, vangelo, groq_key):
         }
         resp = requests.post(GROQ_CHAT_URL, headers=headers, json=payload, timeout=45)
         if resp.ok:
-            storia = resp.json()["choices"][0]["message"]["content"].strip()
-            if storia_ben_formata(storia):
+            bozza = resp.json()["choices"][0]["message"]["content"].strip()
+            if storia_ben_formata(bozza):
                 print(f"[INFO] Storia generata con modello Groq: {modello}")
-                return f"🌙 *Buonanotte dal Vangelo*\n_{titolo}_\n\n{storia}"
+                storia_verificata = verifica_e_rifinisci_storia(
+                    titolo, vangelo, bozza, candidati, headers
+                )
+                return f"🌙 *Buonanotte dal Vangelo*\n_{titolo}_\n\n{storia_verificata}"
             errori.append(f"{modello}: risposta incompleta o non valida")
         else:
             errori.append(f"{modello} ({resp.status_code}): {resp.text[:160]}")
@@ -479,3 +526,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
