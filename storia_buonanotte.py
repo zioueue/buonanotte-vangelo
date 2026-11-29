@@ -385,7 +385,7 @@ def modelli_candidati_groq(groq_key):
 
 def storia_ben_formata(testo):
     pulito = (testo or "").strip()
-    if len(pulito.split()) < 80:
+    if len(pulito.split()) < 110:
         return False
     return pulito.endswith((".", "!", "?", ".”", "!”", "?”", ".)"))
 
@@ -406,7 +406,7 @@ def genera_storia(titolo, vangelo, groq_key):
         "accade o viene detto nel brano, usando immagini chiare e tranquille, senza "
         "ripetizioni e senza toni da adulto o predica.\n"
         "4) Collega il messaggio del brano a un piccolo gesto quotidiano di bontà o fiducia, "
-        "quindi accompagna verso la sera con parole tenere sul riposo, le stelle o il cuscino, "
+        "quindi accompagna con calma verso la sera con parole tenere sul riposo, le stelle o il cuscino, "
         "chiudendo con un augurio dolce e completo di buonanotte e pace."
     )
     prompt_utente = (
@@ -414,7 +414,7 @@ def genera_storia(titolo, vangelo, groq_key):
         f"Riferimento: {titolo}\n\n"
         f"Brano del Vangelo:\n{vangelo}\n\n"
         "Scrivi ora una storia della buonanotte dolce, semplice e fedele al brano, "
-        "intorno alle 140-180 parole, senza ripetizioni e completa."
+        "intorno alle 220-300 parole, senza ripetizioni e completa."
     )
 
     headers = {
@@ -431,7 +431,7 @@ def genera_storia(titolo, vangelo, groq_key):
                 {"role": "user", "content": prompt_utente},
             ],
             "temperature": 0.35,
-            "max_tokens": 460,
+            "max_tokens": 1000,
         }
         resp = requests.post(GROQ_CHAT_URL, headers=headers, json=payload, timeout=45)
         if resp.ok:
@@ -479,4 +479,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
