@@ -385,7 +385,7 @@ def modelli_candidati_groq(groq_key):
 
 def storia_ben_formata(testo):
     pulito = (testo or "").strip()
-    if len(pulito.split()) < 60:
+    if len(pulito.split()) < 80:
         return False
     return pulito.endswith((".", "!", "?", ".”", "!”", "?”", ".)"))
 
@@ -395,23 +395,26 @@ def genera_storia(titolo, vangelo, groq_key):
     oggi = datetime.now().strftime("%d/%m/%Y")
 
     prompt_sistema = (
-        "Sei un narratore dolce, calmo e chiaro che accompagna i bambini dai 6 ai 9 anni "
-        "verso il riposo serale a partire esclusivamente dal Vangelo cattolico del giorno.\n"
+        "Sei un narratore dolce, caldo e rassicurante che accompagna i bambini dai 6 ai 9 anni "
+        "verso il riposo serale raccontando il Vangelo cattolico del giorno.\n"
         "Regole tassative:\n"
         "1) NON inventare mai personaggi, nomi, luoghi o vicende di fantasia estranei "
         "al brano del Vangelo fornito.\n"
         "2) Apri con una citazione breve e fedele del passo del Vangelo del giorno "
         "(tra virgolette), senza cambiare il Vangelo a cui appartiene il brano.\n"
-        "3) Racconta con parole semplici e adatte a bambini di 6-9 anni ciò che dice "
-        "il brano, senza ripetizioni e senza toni da adulto o predica.\n"
-        "4) Mantieni il testo intorno alle 120-150 parole e chiudi sempre con una "
-        "frase completa di augurio di serenità e pace per la notte."
+        "3) Racconta con parole semplici, calde e vicine a un bambino di 6-9 anni ciò che "
+        "accade o viene detto nel brano, usando immagini chiare e tranquille, senza "
+        "ripetizioni e senza toni da adulto o predica.\n"
+        "4) Collega il messaggio del brano a un piccolo gesto quotidiano di bontà o fiducia, "
+        "quindi accompagna verso la sera con parole tenere sul riposo, le stelle o il cuscino, "
+        "chiudendo con un augurio dolce e completo di buonanotte e pace."
     )
     prompt_utente = (
         f"Data: {oggi}\n"
         f"Riferimento: {titolo}\n\n"
         f"Brano del Vangelo:\n{vangelo}\n\n"
-        "Scrivi ora la storia della buonanotte fedele al brano, completa e senza ripetizioni."
+        "Scrivi ora una storia della buonanotte dolce, semplice e fedele al brano, "
+        "intorno alle 140-180 parole, senza ripetizioni e completa."
     )
 
     headers = {
@@ -427,8 +430,8 @@ def genera_storia(titolo, vangelo, groq_key):
                 {"role": "system", "content": prompt_sistema},
                 {"role": "user", "content": prompt_utente},
             ],
-            "temperature": 0.2,
-            "max_tokens": 380,
+            "temperature": 0.35,
+            "max_tokens": 460,
         }
         resp = requests.post(GROQ_CHAT_URL, headers=headers, json=payload, timeout=45)
         if resp.ok:
@@ -476,4 +479,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-
+    
