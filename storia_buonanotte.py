@@ -50,6 +50,8 @@ RIFERIMENTO_BIBLICO_RE = re.compile(
     re.IGNORECASE,
 )
 
+VIRGOLETTE_RE = re.compile(r"[«“\"][^»”\"\n]{8,220}[»”\"]")
+
 TITOLI_GENERICI = (
     "messa del giorno",
     "vangelo del giorno",
@@ -390,22 +392,32 @@ def storia_ben_formata(testo):
     return pulito.endswith((".", "!", "?", ".”", "!”", "?”", ".)"))
 
 
+def testo_conforme_regole(testo, vangelo):
+    if not storia_ben_formata(testo):
+        return False
+    if not VIRGOLETTE_RE.search(testo):
+        return False
+    low = testo.lower()
+    if re.search(r"\b(?:lance|lancia)\b", low) and not re.search(r"\b(?:lance|lancia)\b", (vangelo or "").lower()):
+        return False
+    return True
+
+
 def verifica_e_rifinisci_storia(titolo, vangelo, bozza, candidati, headers):
     prompt_revisione = (
         "Sei un revisore attento che controlla una storia della buonanotte per bambini di 6-9 anni "
         "prima che venga inviata su Telegram.\n"
-        "Controlla sempre con cura:\n"
-        "1) Fedeltà al brano del Vangelo: nessun personaggio, nome o vicenda inventata fuori dal testo, "
-        "e coerenza tra chi parla, a chi parla e cosa dice nel brano.\n"
-        "2) Chiarezza e semplicità per bambini di 6-9 anni, senza toni da predica.\n"
-        "3) Assenza di parole o frasi ripetute a poca distanza, sviste grammaticali o frasi troncate.\n"
-        "4) Presenza di una citazione breve in apertura e di una chiusura serena e completa per la notte.\n"
-        "Restituisci SOLO il testo finale della storia (senza commenti, premesse o note del revisore)."
+        "Fai correzioni minime e naturali senza stravolgere il racconto:\n"
+        "1) Mantieni o aggiungi una citazione breve e fedele del Vangelo tra virgolette in apertura.\n"
+        "2) Controlla la fedeltà al brano del Vangelo: nessun dettaglio inventato o impreciso "
+        "(es. reti e non armi o oggetti estranei al brano) e coerenza tra chi parla e cosa dice.\n"
+        "3) Elimina ripetizioni goffe o frasi ridondanti e chiudi con una frase serena per la notte.\n"
+        "Restituisci SOLO il testo finale della storia, senza commenti o premesse."
     )
     prompt_utente = (
         f"Riferimento: {titolo}\n\n"
         f"Brano del Vangelo:\n{vangelo}\n\n"
-        f"Bozza da verificare e correggere:\n{bozza}"
+        f"Bozza da controllare:\n{bozza}"
     )
 
     for modello in candidati[:4]:
@@ -416,14 +428,14 @@ def verifica_e_rifinisci_storia(titolo, vangelo, bozza, candidati, headers):
                     {"role": "system", "content": prompt_revisione},
                     {"role": "user", "content": prompt_utente},
                 ],
-                "temperature": 0.15,
+                "temperature": 0.25,
                 "max_tokens": 1000,
             }
             resp = requests.post(GROQ_CHAT_URL, headers=headers, json=payload, timeout=45)
             if resp.ok:
                 revisionata = resp.json()["choices"][0]["message"]["content"].strip()
-                if storia_ben_formata(revisionata):
-                    print(f"[INFO] Verifica pre-invio completata con modello Groq: {modello}")
+                if testo_conforme_regole(revisionata, vangelo):
+                    print(f"[INFO] Verifica pre-invio approvata con modello Groq: {modello}")
                     return revisionata
         except Exception as e:
             print(f"[WARN] Verifica pre-invio saltata su {modello}: {e}")
@@ -441,24 +453,22 @@ def genera_storia(titolo, vangelo, groq_key):
         "Sei un narratore dolce, caldo e rassicurante che accompagna i bambini dai 6 ai 9 anni "
         "verso il riposo serale raccontando il Vangelo cattolico del giorno.\n"
         "Regole tassative:\n"
-        "1) NON inventare mai personaggi, nomi, luoghi o vicende di fantasia estranei "
-        "al brano del Vangelo fornito.\n"
-        "2) Apri con una citazione breve e fedele del passo del Vangelo del giorno "
-        "(tra virgolette), senza cambiare il Vangelo a cui appartiene il brano.\n"
+        "1) Apri SEMPRE con una citazione breve e fedele del passo del Vangelo tra virgolette "
+        "(es. «...» o “...”).\n"
+        "2) NON inventare mai personaggi, nomi, luoghi o vicende di fantasia estranei "
+        "al brano del Vangelo fornito, e resta fedele agli oggetti e alle azioni del brano.\n"
         "3) Racconta con parole semplici, calde e vicine a un bambino di 6-9 anni ciò che "
-        "accade o viene detto nel brano, usando immagini chiare e tranquille, senza "
-        "ripetizioni ravvicinate e senza toni da adulto o predica.\n"
+        "accade o viene detto nel brano, senza ripetizioni e senza toni da adulto o predica.\n"
         "4) Collega il messaggio del brano a un piccolo gesto quotidiano di bontà o fiducia, "
         "quindi accompagna con calma verso la sera con parole tenere sul riposo, le stelle o il cuscino, "
-        "chiudendo con un augurio dolce e completo di buonanotte e pace.\n"
-        "5) Controlla sempre chi parla e cosa dice nel brano prima di chiudere il racconto."
+        "chiudendo con un augurio dolce, lineare e completo di buonanotte e pace."
     )
     prompt_utente = (
         f"Data: {oggi}\n"
         f"Riferimento: {titolo}\n\n"
         f"Brano del Vangelo:\n{vangelo}\n\n"
         "Scrivi ora una storia della buonanotte dolce, semplice e fedele al brano, "
-        "intorno alle 220-300 parole, senza ripetizioni e completa."
+        "intorno alle 220-300 parole, con citazione iniziale tra virgolette e senza ripetizioni."
     )
 
     headers = {
@@ -526,4 +536,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
