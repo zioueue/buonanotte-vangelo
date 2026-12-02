@@ -101,21 +101,12 @@ def data_oggi_iso():
     return adesso_locale().strftime("%Y-%m-%d")
 
 
-def scrivi_json(percorso, dati):
-    with open(percorso, "w", encoding="utf-8") as f:
-        json.dump(dati, f, ensure_ascii=False, indent=2)
-
-
-def leggi_json(percorso):
-    if not os.path.exists(percorso):
-        return None
-    with open(percorso, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
 def storia_gia_inviata_oggi():
+    if not os.path.exists(STATO_INVIO_FILE):
+        return False
     try:
-        dati = leggi_json(STATO_INVIO_FILE)
+        with open(STATO_INVIO_FILE, "r", encoding="utf-8") as f:
+            dati = json.load(f)
         return isinstance(dati, dict) and dati.get("data") == data_oggi_iso()
     except Exception as e:
         print(f"[WARN] Impossibile leggere {STATO_INVIO_FILE}: {e}")
@@ -124,13 +115,12 @@ def storia_gia_inviata_oggi():
 
 def segna_storia_inviata_oggi():
     try:
-        scrivi_json(
-            STATO_INVIO_FILE,
-            {
-                "data": data_oggi_iso(),
-                "inviato_alle": adesso_locale().strftime("%H:%M:%S"),
-            },
-        )
+        payload = {
+            "data": data_oggi_iso(),
+            "inviato_alle": adesso_locale().strftime("%H:%M:%S"),
+        }
+        with open(STATO_INVIO_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
     except Exception as e:
         print(f"[WARN] Impossibile salvare {STATO_INVIO_FILE}: {e}")
 
@@ -167,21 +157,23 @@ def scarica_url(url, timeout=9):
 
 def salva_archivio_vangelo(titolo, testo):
     try:
-        scrivi_json(
-            ARCHIVIO_VANGELO_FILE,
-            {
-                "data": data_oggi_iso(),
-                "titolo": titolo,
-                "testo": testo,
-            },
-        )
+        payload = {
+            "data": data_oggi_iso(),
+            "titolo": titolo,
+            "testo": testo,
+        }
+        with open(ARCHIVIO_VANGELO_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
     except Exception as e:
         print(f"[WARN] Impossibile salvare {ARCHIVIO_VANGELO_FILE}: {e}")
 
 
 def carica_archivio_vangelo():
+    if not os.path.exists(ARCHIVIO_VANGELO_FILE):
+        return "", ""
     try:
-        dati = leggi_json(ARCHIVIO_VANGELO_FILE)
+        with open(ARCHIVIO_VANGELO_FILE, "r", encoding="utf-8") as f:
+            dati = json.load(f)
         if not isinstance(dati, dict):
             return "", ""
         titolo = pulisci(dati.get("titolo") or "Vangelo del giorno")
@@ -289,36 +281,5 @@ def estrai_json_ld(soup):
         oggetti = dati if isinstance(dati, list) else [dati]
         for obj in oggetti:
             if isinstance(obj, dict):
-                titolo = pulisci(obj.get("headline") or obj.get("name") or "")
-                corpo = pulisci(obj.get("articleBody") or obj.get("description") or "")
-                if len(corpo) >= 120 and e_contenuto_vangelo_valido(titolo, corpo):
-                    return titolo or "Vangelo del giorno", isola_passo_vangelo(corpo)
-    return "", ""
-
-
-def estrai_html(html_content):
-    soup = BeautifulSoup(html_content, "html.parser")
-    titolo_j, corpo_j = estrai_json_ld(soup)
-    if len(corpo_j) >= 120:
-        return titolo_j, corpo_j
-
-    h1 = soup.find("h1")
-    titolo = pulisci(h1.get_text()) if h1 and pulisci(h1.get_text()) else "Vangelo del giorno"
-
-    for tag in soup(["script", "style", "nav", "header", "footer", "aside", "noscript"]):
-        tag.decompose()
-
-    righe = []
-    for el in soup.find_all(["p", "h2", "h3", "blockquote"]):
-        testo = pulisci(el.get_text())
-        if len(testo) >= 20 and testo not in righe:
-            righe.append(testo)
-
-    testo_unito = "\n\n".join(righe).strip()
-    if len(testo_unito) >= 120 and e_contenuto_vangelo_valido(titolo, testo_unito):
-        return titolo, isola_passo_vangelo(testo_unito)
-    return titolo, ""
-
-
-def trova_link_vangelo(base_url, html_content):
-    soup = BeautifulSoup(html_content, "html.parser
+                titolo = pulisci
+        
