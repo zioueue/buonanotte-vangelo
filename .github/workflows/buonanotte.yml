@@ -2,8 +2,9 @@ name: Storia della Buonanotte dal Vangelo
 
 on:
   schedule:
-    # 18:30 UTC corrisponde alle 19:30 in ora solare (CET) in Italia
-    - cron: "30 18 * * *"
+    - cron: "30 18 * * *" # 19:30 ora italiana (CET, UTC+1)
+    - cron: "0 19 * * *"  # 20:00 ora italiana (CET, UTC+1)
+    - cron: "30 19 * * *" # 20:30 ora italiana (CET, UTC+1)
   workflow_dispatch:
 
 jobs:
