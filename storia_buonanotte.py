@@ -11,7 +11,6 @@ import requests
 
 FUSO_ORARIO_LOCALE = ZoneInfo("Europe/Rome")
 ARCHIVIO_VANGELO_FILE = "ultimo_vangelo.json"
-STATO_INVIO_FILE = "ultimo_invio.json"
 
 PAGINE_VANGELO = [
     "https://www.vaticannews.va/it/vangelo-del-giorno-e-parola-del-giorno.html",
@@ -93,36 +92,12 @@ TERMINATORI_BLOCCANTI = (
 )
 
 
+def log(msg):
+    print(msg, flush=True)
+
+
 def adesso_locale():
     return datetime.now(FUSO_ORARIO_LOCALE)
-
-
-def data_oggi_iso():
-    return adesso_locale().strftime("%Y-%m-%d")
-
-
-def storia_gia_inviata_oggi():
-    if not os.path.exists(STATO_INVIO_FILE):
-        return False
-    try:
-        with open(STATO_INVIO_FILE, "r", encoding="utf-8") as f:
-            dati = json.load(f)
-        return isinstance(dati, dict) and dati.get("data") == data_oggi_iso()
-    except Exception as e:
-        print(f"[WARN] Impossibile leggere {STATO_INVIO_FILE}: {e}")
-        return False
-
-
-def segna_storia_inviata_oggi():
-    try:
-        payload = {
-            "data": data_oggi_iso(),
-            "inviato_alle": adesso_locale().strftime("%H:%M:%S"),
-        }
-        with open(STATO_INVIO_FILE, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        print(f"[WARN] Impossibile salvare {STATO_INVIO_FILE}: {e}")
 
 
 def pulisci(valore):
@@ -158,128 +133,9 @@ def scarica_url(url, timeout=9):
 def salva_archivio_vangelo(titolo, testo):
     try:
         payload = {
-            "data": data_oggi_iso(),
+            "data": adesso_locale().strftime("%Y-%m-%d"),
             "titolo": titolo,
             "testo": testo,
         }
-        with open(ARCHIVIO_VANGELO_FILE, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        print(f"[WARN] Impossibile salvare {ARCHIVIO_VANGELO_FILE}: {e}")
-
-
-def carica_archivio_vangelo():
-    if not os.path.exists(ARCHIVIO_VANGELO_FILE):
-        return "", ""
-    try:
-        with open(ARCHIVIO_VANGELO_FILE, "r", encoding="utf-8") as f:
-            dati = json.load(f)
-        if not isinstance(dati, dict):
-            return "", ""
-        titolo = pulisci(dati.get("titolo") or "Vangelo del giorno")
-        testo = pulisci(dati.get("testo") or "")
-        if len(testo) >= 100:
-            print(f"[INFO] Recuperato brano da archivio locale ({ARCHIVIO_VANGELO_FILE}): {titolo}")
-            return titolo, testo
-    except Exception as e:
-        print(f"[WARN] Errore lettura {ARCHIVIO_VANGELO_FILE}: {e}")
-    return "", ""
-
-
-def e_contenuto_vangelo_valido(titolo, testo):
-    t_low = (titolo or "").lower()
-    insieme = f"{titolo} {testo}".lower()
-    if any(bad in t_low for bad in TERMINATORI_BLOCCANTI):
-        return False
-    if any(bad in insieme for bad in ("corso di formazione", "generazioni in rete", "giornata mondiale")):
-        return False
-    ha_riferimento = bool(RIFERIMENTO_BIBLICO_RE.search(f"{titolo} {testo[:600]}"))
-    ha_inizio_liturgico = "in quel tempo" in insieme or any(
-        k in t_low for k in ("vangelo", "parola del giorno", "liturgia del giorno", "messa del giorno", "luca ", "matteo ", "marco ", "giovanni ")
-    )
-    return ha_riferimento or ha_inizio_liturgico
-
-
-def estrai_riferimento(titolo, testo):
-    for porzione in (titolo or "", (testo or "")[:600]):
-        m = RIFERIMENTO_BIBLICO_RE.search(porzione)
-        if m:
-            rif = re.sub(r"\s*,\s*", ",", m.group(0))
-            rif = re.sub(r"\s*([-–])\s*", r"\1", rif)
-            return re.sub(r"\s+", " ", rif).strip()
-    return ""
-
-
-def e_titolo_generico(titolo):
-    t_pulito = re.sub(r"\s+", " ", (titolo or "")).strip().lower()
-    if not t_pulito:
-        return True
-    if t_pulito in TITOLI_GENERICI:
-        return True
-    return any(t_pulito.startswith(g) and len(t_pulito) <= len(g) + 12 for g in TITOLI_GENERICI)
-
-
-def formatta_intestazione_vangelo(titolo, testo):
-    rif = estrai_riferimento(titolo, testo)
-    if e_titolo_generico(titolo):
-        return f"Vangelo del giorno ({rif})" if rif else "Vangelo del giorno"
-    if rif and rif.lower() not in (titolo or "").lower():
-        return f"{titolo} ({rif})"
-    return titolo
-
-
-def isola_passo_vangelo(testo):
-    if not testo:
-        return ""
-    idx_tempo = testo.lower().find("in quel tempo")
-    if idx_tempo != -1:
-        return testo[idx_tempo:idx_tempo + 2800].strip()
-    return testo[:2800].strip()
-
-
-def corrisponde_a_oggi(testo_controllo, ora=None):
-    rif = ora or adesso_locale()
-    giorno_num = str(rif.day)
-    mese_pad = rif.strftime("%m")
-    anno = rif.strftime("%Y")
-    formati = (
-        rif.strftime("%d/%m/%Y"),
-        rif.strftime("%Y-%m-%d"),
-        rif.strftime("%d-%m-%Y"),
-        f"{giorno_num}/{mese_pad}/{anno}",
-    )
-    low = testo_controllo.lower()
-    if any(f.lower() in low for f in formati):
-        return True
-    mesi_it = {
-        1: "gennaio",
-        2: "febbraio",
-        3: "marzo",
-        4: "aprile",
-        5: "maggio",
-        6: "giugno",
-        7: "luglio",
-        8: "agosto",
-        9: "settembre",
-        10: "ottobre",
-        11: "novembre",
-        12: "dicembre",
-    }
-    nome_mese = mesi_it[rif.month]
-    return bool(re.search(rf"\b0?{rif.day}\s+{nome_mese}(?:\s+{anno})?\b", low))
-
-
-def estrai_json_ld(soup):
-    for script in soup.find_all("script", type="application/ld+json"):
-        raw = script.string or script.get_text() or ""
-        if not raw.strip():
-            continue
-        try:
-            dati = json.loads(raw)
-        except Exception:
-            continue
-        oggetti = dati if isinstance(dati, list) else [dati]
-        for obj in oggetti:
-            if isinstance(obj, dict):
-                titolo = pulisci
-        
+        with open(ARCHIVIO_VANGELO_
+                  
